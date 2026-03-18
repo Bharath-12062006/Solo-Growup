@@ -4,7 +4,13 @@
 
 @layer utilities {
   .glass-panel {
-    @apply bg-systemPanel backdrop-blur-md border border-white/10 rounded-lg shadow-lg;
+    @apply bg-systemPanel backdrop-blur-md border border-neonBlue/20 rounded-lg shadow-[0_0_20px_rgba(0,243,255,0.05)];
+  }
+  .text-shadow-neon {
+    text-shadow: 0 0 10px #00f3ff, 0 0 20px #00f3ff, 0 0 30px #00f3ff;
+  }
+  .text-shadow-neonPurple {
+    text-shadow: 0 0 10px #b026ff, 0 0 20px #b026ff, 0 0 30px #b026ff;
   }
 }
 

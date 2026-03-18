@@ -11,7 +11,7 @@ export default function Dashboard() {
   const [quests, setQuests] = useState([]);
   const [questsCreatedAt, setQuestsCreatedAt] = useState(null);
   const [timeLeft, setTimeLeft] = useState('');
-  const [penaltyAlert, setPenaltyAlert] = useState(null);
+  const [penaltyQuest, setPenaltyQuest] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -63,12 +63,17 @@ export default function Dashboard() {
       const { data } = await axios.get('http://localhost:5000/user/quests', {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setQuests(data.currentQuests || []);
-      setQuestsCreatedAt(data.questsCreatedAt);
+      // It might return { penalty: true, penaltyQuest: ... } correctly
+      if (data.penalty) {
+        setPenaltyQuest(data.penaltyQuest);
+      } else {
+        setQuests(data.currentQuests || []);
+        setQuestsCreatedAt(data.questsCreatedAt);
+        setPenaltyQuest(null);
+      }
     } catch (err) {
       if (err.response?.data?.penalty) {
-        // Trigger Penalty if backend caught expiration
-        handlePenaltyTrigger();
+        setPenaltyQuest(err.response.data.penaltyQuest);
       }
       console.error(err);
     }
@@ -111,7 +116,20 @@ export default function Dashboard() {
         headers: { Authorization: `Bearer ${token}` }
       });
       setUser(data.user);
-      setPenaltyAlert(data);
+      setPenaltyQuest(data.penaltyQuest);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleCompletePenalty = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const { data } = await axios.post('http://localhost:5000/user/quests/complete-penalty', {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setUser(data);
+      setPenaltyQuest(null);
       fetchQuests();
     } catch (err) {
       console.error(err);
@@ -138,33 +156,41 @@ export default function Dashboard() {
   return (
     <div className="max-w-6xl mx-auto p-4 md:p-8 space-y-8 relative">
       <AnimatePresence>
-        {penaltyAlert && (
+        {penaltyQuest && (
           <motion.div 
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-red-900/40 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-red-950/80 backdrop-blur-md p-4"
           >
-            <div className="bg-black border-2 border-red-600 rounded-lg p-8 max-w-md w-full text-center shadow-[0_0_50px_rgba(220,38,38,0.5)]">
-              <ShieldAlert className="w-16 h-16 text-red-600 mx-auto mb-4 animate-pulse" />
-              <h2 className="font-orbitron font-bold text-2xl text-red-500 mb-2 mt-4 tracking-widest text-shadow-neon">
+            <div className="bg-[#050000] border-2 border-red-600 rounded-lg p-8 max-w-lg w-full text-center shadow-[0_0_100px_rgba(220,38,38,0.6)] relative overflow-hidden">
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(220,38,38,0.1),transparent_70%)] animate-pulse"></div>
+              
+              <ShieldAlert className="w-20 h-20 text-red-600 mx-auto mb-4 animate-[ping_2s_ease-in-out_infinite]" />
+              <h2 className="font-orbitron font-bold text-3xl text-red-500 mb-2 tracking-[0.3em] text-shadow-neon z-10 relative">
                 PENALTY ZONE
               </h2>
-              <p className="text-gray-300 font-mono text-sm mb-6">
-                You failed to complete the Daily Quests in time. The System has administered a harsh penalty.
+              <p className="text-gray-300 font-mono text-sm mb-6 z-10 relative italic">
+                You failed to complete the Daily Quests in time. The System has administered a deadly penalty.
               </p>
               
-              <div className="bg-red-950/50 p-4 rounded mb-6 font-mono text-xs text-red-400 border border-red-500/20 text-left space-y-2">
-                <p>[- {penaltyAlert.penaltyXP} XP Deducted]</p>
-                <p>[- 1 All Stats Reduced]</p>
-                <p>[Current Level: {penaltyAlert.newLevel}]</p>
+              <div className="bg-red-950/40 p-6 rounded-md mb-8 font-mono border border-red-500/40 text-left space-y-4 relative z-10 shadow-inner">
+                <div className="border-b border-red-900/50 pb-2">
+                  <span className="text-red-500 font-bold block mb-1">EMERGENCY QUEST:</span>
+                  <span className="text-white text-lg font-orbitron">{penaltyQuest.title}</span>
+                </div>
+                <p className="text-red-300 text-sm">Goal: {penaltyQuest.description}</p>
+                <div className="flex justify-between items-center text-xs mt-4 pt-4 border-t border-red-900/50">
+                  <span className="text-red-400">Reward: +{penaltyQuest.xp} XP</span>
+                  <span className="text-orange-400">Stat: {penaltyQuest.stat}</span>
+                </div>
               </div>
 
               <button 
-                onClick={() => setPenaltyAlert(null)}
-                className="px-8 py-3 bg-red-600/20 border border-red-500 hover:bg-red-600 hover:text-black transition-all font-orbitron text-sm w-full"
+                onClick={handleCompletePenalty}
+                className="relative z-10 px-8 py-4 bg-red-600/10 border border-red-500 hover:bg-red-600 hover:text-white text-red-500 transition-all duration-300 font-orbitron font-bold tracking-widest text-sm w-full shadow-[0_0_20px_rgba(220,38,38,0.4)] hover:shadow-[0_0_40px_rgba(220,38,38,0.8)]"
               >
-                ACCEPT PUNISHMENT
+                [ SURVIVED AND COMPLETED ]
               </button>
             </div>
           </motion.div>
@@ -243,21 +269,21 @@ export default function Dashboard() {
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.2 }}
-          className="lg:col-span-2 glass-panel p-6 relative flex flex-col h-full border border-red-900/30"
+          className="lg:col-span-2 glass-panel p-6 relative flex flex-col h-full border border-neonBlue/30 hover:shadow-[0_0_30px_rgba(0,243,255,0.15)] transition-shadow duration-500"
         >
-          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-red-600 via-orange-500 to-yellow-500"></div>
+          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-neonBlue via-blue-400 to-indigo-500 shadow-[0_0_10px_#00f3ff]"></div>
           
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
             <div className="flex items-center gap-3">
-              <ShieldAlert className="text-red-500 w-6 h-6 animate-pulse" />
-              <h2 className="font-orbitron tracking-widest text-xl text-red-500 text-shadow-neon">DAILY QUESTS</h2>
+              <CheckCircle2 className="text-neonBlue w-6 h-6 animate-pulse shadow-neon" />
+              <h2 className="font-orbitron tracking-widest text-xl text-neonBlue text-shadow-neon">DAILY QUESTS</h2>
             </div>
             
             {/* Countdown Timer */}
             {!allCompleted && timeLeft && (
-              <div className="flex items-center gap-2 bg-red-950/40 border border-red-500/30 px-4 py-2 rounded-sm shadow-[0_0_15px_rgba(220,38,38,0.2)]">
-                <Timer className="text-red-500 w-4 h-4 animate-pulse" />
-                <span className="font-orbitron text-red-400 tracking-wider text-sm">{timeLeft}</span>
+              <div className="flex items-center gap-2 bg-blue-950/40 border border-neonBlue/30 px-4 py-2 rounded-sm shadow-[0_0_15px_rgba(0,243,255,0.2)]">
+                <Timer className="text-neonBlue w-4 h-4 animate-pulse" />
+                <span className="font-orbitron text-neonBlue tracking-wider text-sm text-shadow-neon">{timeLeft}</span>
               </div>
             )}
             {allCompleted && (
@@ -267,7 +293,7 @@ export default function Dashboard() {
             )}
           </div>
 
-          <p className="text-sm font-mono text-gray-400 mb-6 italic border-l-2 border-red-600/50 pl-3">
+          <p className="text-sm font-mono text-gray-400 mb-6 italic border-l-2 border-neonBlue/50 pl-3">
             "The System demands growth. Failure to complete daily tasks will result in a penalty zone."
           </p>
 
